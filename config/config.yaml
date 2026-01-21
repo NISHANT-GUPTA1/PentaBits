@@ -1,0 +1,321 @@
+# Global Configuration for Embryo Viability Analysis System
+
+# Google Cloud Project Settings
+gcp:
+  project_id: "your-gcp-project-id"  # UPDATE THIS
+  region: "us-central1"
+  zone: "us-central1-a"
+  
+# Cloud Storage Configuration
+storage:
+  bucket_name: "your-embryo-bucket"  # UPDATE THIS
+  data_prefix: "embryo-data"
+  
+  # Data organization
+  paths:
+    vision_training: "embryo-data/vision_training"
+    vision_images: "embryo-data/vision_training/images"
+    tabular_training: "embryo-data/tabular_training"
+    inference: "embryo-data/inference"
+    models: "embryo-data/models"
+    logs: "logs"
+    
+# Dataset Configuration
+data:
+  # Time-lapse settings
+  timelapse:
+    frame_interval_minutes: 15  # F-15 imaging
+    expected_duration_hours: 120  # 5 days
+    frames_per_embryo: 480  # 5 days * 24 hours * 4 frames/hour
+    
+  # Image specifications
+  image:
+    target_size: [224, 224]  # ResNet-compatible
+    channels: 3  # RGB
+    format: "png"
+    normalization: "imagenet"  # or "custom"
+    
+  # Quality control thresholds
+  quality_control:
+    min_brightness: 20
+    max_brightness: 235
+    min_contrast: 0.3
+    blur_threshold: 100  # Laplacian variance
+    
+  # Data splits
+  splits:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+    stratify_by: "viability_label"
+    patient_level: true  # All embryos from same patient in same split
+    random_seed: 42
+    
+# Preprocessing Configuration
+preprocessing:
+  # Image preprocessing
+  image_processing:
+    resize_method: "bilinear"
+    crop_method: "center"  # center, random, or none
+    normalization:
+      mean: [0.485, 0.456, 0.406]  # ImageNet mean
+      std: [0.229, 0.224, 0.225]   # ImageNet std
+    
+  # Data augmentation (training only)
+  augmentation:
+    enabled: true
+    horizontal_flip: 0.5
+    vertical_flip: 0.0  # Not recommended for embryos
+    rotation_degrees: 15
+    brightness_range: [0.9, 1.1]
+    contrast_range: [0.9, 1.1]
+    zoom_range: [0.95, 1.05]
+    
+  # Temporal feature extraction
+  temporal_features:
+    # Morphokinetic timings (hours from fertilization)
+    timings:
+      - "time_to_2cell"
+      - "time_to_3cell"
+      - "time_to_4cell"
+      - "time_to_5cell"
+      - "time_to_8cell"
+      - "time_to_morula"
+      - "time_to_early_blastocyst"
+      - "time_to_expanded_blastocyst"
+      
+    # Morphological scores
+    scores:
+      - "fragmentation_score"  # 0-4 scale
+      - "symmetry_score"        # 0-4 scale
+      - "granularity_score"     # 0-4 scale
+      - "zona_pellucida_thickness"  # pixels
+      
+    # Dynamic features
+    dynamics:
+      - "expansion_rate"        # pixels/hour
+      - "compaction_time"       # hours
+      - "division_regularity"   # coefficient of variation
+      
+# Feature Engineering
+features:
+  # Clinical metadata features
+  clinical:
+    - "patient_age"
+    - "bmi"
+    - "amh_level"
+    - "fsh_level"
+    - "antral_follicle_count"
+    - "previous_cycle_count"
+    - "fertilization_method"  # IVF, ICSI
+    - "sperm_quality_score"
+    - "oocyte_maturity_stage"  # MII, MI, GV
+    
+  # Embryo-specific features
+  embryo:
+    - "day_of_analysis"  # 3, 5, or 6
+    - "cell_stage"
+    - "blastocyst_grade"  # ICM and TE scores
+    
+# Vertex AI Training Configuration
+vertex_ai:
+  # AutoML Vision settings
+  vision:
+    model_type: "CLOUD"  # CLOUD or MOBILE
+    optimization_objective: "maximize-au-roc"
+    budget_hours: 10  # Training time budget
+    disable_early_stopping: false
+    
+    # Model configuration
+    model_config:
+      architecture: "efficientnet"  # Options: resnet, efficientnet, mobilenet
+      pretrained: true
+      
+  # AutoML Tabular settings
+  tabular:
+    prediction_type: "classification"
+    optimization_objective: "maximize-au-roc"
+    budget_hours: 8
+    
+    # Model configuration
+    model_config:
+      model_type: "ensemble"  # ensemble, neural_network, or boosted_trees
+      enable_feature_selection: true
+      max_iterations: 1000
+      
+    # Feature importance
+    feature_importance:
+      enabled: true
+      method: "permutation"  # permutation or shap
+      
+  # Training optimization
+  optimization:
+    # Hyperparameter tuning
+    hyperparameter_tuning:
+      enabled: true
+      max_trials: 20
+      parallel_trials: 5
+      
+    # Early stopping
+    early_stopping:
+      enabled: true
+      patience: 10
+      min_delta: 0.001
+      
+# Evaluation Configuration
+evaluation:
+  # Primary metrics
+  metrics:
+    primary: "auc_roc"
+    secondary:
+      - "accuracy"
+      - "sensitivity"
+      - "specificity"
+      - "precision"
+      - "f1_score"
+      - "auc_pr"
+      
+  # Threshold optimization
+  threshold:
+    method: "youden_index"  # youden_index, f1_optimal, or custom
+    custom_value: 0.5  # Used if method is "custom"
+    
+  # Clinical evaluation
+  clinical_metrics:
+    - "positive_predictive_value"
+    - "negative_predictive_value"
+    - "number_needed_to_treat"
+    
+  # Calibration
+  calibration:
+    enabled: true
+    method: "platt_scaling"  # platt_scaling, isotonic_regression, or none
+    n_bins: 10
+    
+  # Cross-validation
+  cross_validation:
+    enabled: true
+    n_folds: 5
+    stratified: true
+    
+# Explainability Configuration
+explainability:
+  # Grad-CAM settings
+  gradcam:
+    enabled: true
+    target_layer: "last_conv"  # Layer to visualize
+    guided: true  # Guided Grad-CAM
+    
+  # SHAP values
+  shap:
+    enabled: true
+    max_samples: 1000  # For computational efficiency
+    
+  # Feature importance
+  feature_importance:
+    enabled: true
+    top_k: 20  # Show top 20 features
+    
+# Inference Configuration
+inference:
+  # Batch prediction
+  batch:
+    max_batch_size: 100
+    timeout_seconds: 300
+    
+  # Online prediction
+  online:
+    timeout_seconds: 60
+    max_retries: 3
+    
+  # Output format
+  output:
+    include_confidence: true
+    include_feature_importance: true
+    include_gradcam: true
+    
+# Deployment Configuration
+deployment:
+  # Endpoint settings
+  endpoint:
+    machine_type: "n1-standard-4"
+    min_replica_count: 1
+    max_replica_count: 10
+    accelerator_type: null  # "NVIDIA_TESLA_T4" for GPU
+    accelerator_count: 0
+    
+  # Traffic split (for A/B testing)
+  traffic_split:
+    enabled: false
+    model_versions:
+      - model_id: "model_v1"
+        traffic_percentage: 100
+        
+  # Monitoring
+  monitoring:
+    enabled: true
+    sampling_rate: 1.0  # Monitor all predictions
+    alert_thresholds:
+      prediction_drift: 0.1
+      data_drift: 0.1
+      
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "json"  # json or text
+  
+  # Log destinations
+  destinations:
+    - "console"
+    - "cloud_logging"
+    - "file"
+    
+  file_path: "logs/embryo_analysis.log"
+  
+# Compliance & Security
+compliance:
+  # HIPAA compliance
+  hipaa:
+    enabled: true
+    phi_fields:
+      - "patient_id"
+      - "patient_name"
+      - "date_of_birth"
+    anonymization_method: "hash"  # hash, encrypt, or remove
+    
+  # Audit logging
+  audit:
+    enabled: true
+    log_all_access: true
+    retention_days: 2555  # 7 years for medical records
+    
+# Alert Configuration
+alerts:
+  # Performance alerts
+  performance:
+    min_auc_roc: 0.75
+    min_sensitivity: 0.80  # Critical for IVF
+    max_false_negative_rate: 0.15
+    
+  # Data quality alerts
+  data_quality:
+    max_missing_rate: 0.05
+    min_sample_size: 100
+    
+  # Notification channels
+  notifications:
+    email: ["your-email@example.com"]  # UPDATE THIS
+    slack_webhook: null
+    
+# Experiment Tracking
+experiment_tracking:
+  enabled: true
+  backend: "vertex_ai"  # vertex_ai, mlflow, or wandb
+  
+  # Experiment metadata
+  metadata:
+    project_name: "embryo-viability-analysis"
+    tags:
+      - "ivf"
+      - "automl"
+      - "medical-ai"
