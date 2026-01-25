@@ -81,7 +81,7 @@ An **AI-powered embryo analysis system** that:
 | **Recall** | 40% | 77% |
 | **Precision** | 67% | 52% |
 | **F1-Score** | 0.50 | 0.62 |
-| **Overall Accuracy** | **62%** |
+| **Overall Accuracy** | **71.3%** |
 
 ### 🎯 **Clinical Interpretation**
 - **High Specificity**: Effectively identifies non-viable embryos (77% recall)
